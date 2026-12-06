@@ -1,0 +1,331 @@
+import AppKit
+import SwiftUI
+
+final class HoverState: ObservableObject {
+    @Published var isHovering = false
+}
+
+struct TimerView: View {
+    @ObservedObject var model: TimerModel
+    var onClose: () -> Void
+
+    // Held in a StateObject rather than @State: @State is a macro in the current
+    // SDK, and the Command Line Tools toolchain ships without the SwiftUI macro plugin.
+    @StateObject private var hover = HoverState()
+    private var hovering: Bool { hover.isHovering }
+    private let corner: CGFloat = 28
+
+    var body: some View {
+        VStack(spacing: 14) {
+            header
+            ring
+            middleRow.frame(height: 30)
+            controls
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 18)
+        .frame(width: PanelController.panelSize.width, height: PanelController.panelSize.height)
+        .background(VisualEffectBackground(cornerRadius: corner))
+        .overlay(
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .overlay(finishedGlow)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .environment(\.colorScheme, .dark)
+        .onHover { hover.isHovering = $0 }
+        .contextMenu {
+            SettingsMenuItems(model: model)
+            Divider()
+            Button("Hide Timer", action: onClose)
+            Button("Quit Focus Time") { NSApp.terminate(nil) }
+        }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack {
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: 18, height: 18)
+                    .background(Circle().fill(Color.white.opacity(0.12)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Hide timer (Focus Time stays in the menu bar)")
+            .opacity(hovering ? 1 : 0)
+
+            Spacer()
+            Text("FOCUS TIME")
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(2)
+                .foregroundStyle(.secondary)
+            Spacer()
+
+            Menu {
+                SettingsMenuItems(model: model)
+                Divider()
+                Button("Quit Focus Time") { NSApp.terminate(nil) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 11, weight: .bold))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .frame(width: 18, height: 18)
+            .opacity(hovering ? 1 : 0)
+        }
+        .frame(height: 18)
+    }
+
+    // MARK: - Ring
+
+    private var statusLabel: String {
+        switch model.phase {
+        case .idle: return "READY"
+        case .running: return "FOCUSING"
+        case .paused: return "PAUSED"
+        case .finished: return "TIME'S UP"
+        }
+    }
+
+    private var ring: some View {
+        let finished = model.phase == .finished
+        return ZStack {
+            Circle()
+                .stroke(Color.white.opacity(0.08), lineWidth: 12)
+
+            Circle()
+                .trim(from: 0, to: finished ? 1 : model.progress)
+                .stroke(
+                    finished ? Theme.warmAngular : Theme.coolAngular,
+                    style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .shadow(color: (finished ? Theme.orange : Theme.cyan).opacity(0.45), radius: 8)
+                .animation(.linear(duration: 0.25), value: model.progress)
+
+            VStack(spacing: 4) {
+                Text(statusLabel)
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(1.5)
+                    .foregroundStyle(finished ? AnyShapeStyle(Theme.orange) : AnyShapeStyle(.secondary))
+                Text(model.timeString)
+                    .font(.system(size: 42, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 22)
+        }
+        .frame(width: 172, height: 172)
+    }
+
+    // MARK: - Duration / info row
+
+    @ViewBuilder
+    private var middleRow: some View {
+        switch model.phase {
+        case .idle, .finished:
+            HStack(spacing: 4) {
+                StepButton(systemName: "minus", help: "Shorter") { model.stepDown() }
+                ForEach(TimerModel.presets, id: \.self) { m in
+                    Button { model.minutes = m } label: {
+                        Text("\(m)")
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(model.minutes == m ? 1 : 0.75))
+                            .frame(width: 32, height: 26)
+                            .background(
+                                Capsule().fill(Color.white.opacity(model.minutes == m ? 0.24 : 0.07))
+                            )
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(m) minutes")
+                }
+                StepButton(systemName: "plus", help: "Longer") { model.stepUp() }
+            }
+        case .running:
+            Label("Ends at \(model.endTimeString ?? "")", systemImage: "clock")
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(.secondary)
+        case .paused:
+            Label("Paused", systemImage: "pause.circle")
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Controls
+
+    private var primaryTitle: String {
+        switch model.phase {
+        case .idle: return "Start"
+        case .running: return "Pause"
+        case .paused: return "Resume"
+        case .finished: return "Restart"
+        }
+    }
+
+    private var primaryIcon: String {
+        switch model.phase {
+        case .running: return "pause.fill"
+        case .finished: return "arrow.clockwise"
+        default: return "play.fill"
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            CircleButton(systemName: "arrow.counterclockwise", help: "Reset") { model.reset() }
+                .disabled(model.phase == .idle)
+
+            Button(action: model.toggle) {
+                Label(primaryTitle, systemImage: primaryIcon)
+            }
+            .buttonStyle(PrimaryButtonStyle(warm: model.phase == .finished))
+            .keyboardShortcut(.space, modifiers: [])
+            .help("Start / pause (Space)")
+
+            CircleButton(text: "+5", help: "Add 5 minutes") { model.addMinutes(5) }
+                .disabled(model.phase == .idle)
+        }
+    }
+
+    // MARK: - Finished glow
+
+    @ViewBuilder
+    private var finishedGlow: some View {
+        if model.phase == .finished {
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let pulse = (sin(t * 4) + 1) / 2
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(Theme.warmLinear, lineWidth: 3)
+                    .shadow(color: Theme.orange.opacity(0.9 * pulse), radius: 10)
+                    .opacity(0.35 + 0.65 * pulse)
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+// MARK: - Building blocks
+
+struct SettingsMenuItems: View {
+    @ObservedObject var model: TimerModel
+
+    var body: some View {
+        Picker("Alarm Sound", selection: $model.soundName) {
+            Text("None").tag("")
+            ForEach(TimerModel.sounds, id: \.self) { Text($0).tag($0) }
+        }
+        Toggle("Flash Screen When Done", isOn: $model.flashScreen)
+    }
+}
+
+struct PrimaryButtonStyle: ButtonStyle {
+    var warm: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: 128, height: 40)
+            .background(Capsule().fill(warm ? Theme.warmLinear : Theme.coolLinear))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 1))
+            .shadow(color: (warm ? Theme.orange : Theme.blue).opacity(0.45), radius: 8, y: 3)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .contentShape(Capsule())
+    }
+}
+
+struct CircleButton: View {
+    var systemName: String? = nil
+    var text: String? = nil
+    var help: String
+    var action: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let systemName {
+                    Image(systemName: systemName).font(.system(size: 14, weight: .semibold))
+                } else {
+                    Text(text ?? "").font(.system(size: 13, weight: .semibold, design: .rounded))
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(Color.white.opacity(0.1)))
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.35)
+        .help(help)
+    }
+}
+
+struct StepButton: View {
+    var systemName: String
+    var help: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: 24, height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+/// Native frosted-glass background with rounded corners.
+/// Dragging on it moves the floating window.
+struct VisualEffectBackground: NSViewRepresentable {
+    var cornerRadius: CGFloat
+
+    func makeNSView(context: Context) -> DraggableEffectView {
+        let view = DraggableEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.maskImage = Self.mask(radius: cornerRadius)
+        return view
+    }
+
+    func updateNSView(_ nsView: DraggableEffectView, context: Context) {}
+
+    private static func mask(radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }
+}
+
+final class DraggableEffectView: NSVisualEffectView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}

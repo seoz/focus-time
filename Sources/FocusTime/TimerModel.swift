@@ -1,0 +1,225 @@
+import AppKit
+import Combine
+import Foundation
+
+/// The single source of truth for the focus timer.
+/// Time is tracked against a wall-clock end date, so it stays accurate even if
+/// the app is busy or the Mac sleeps briefly.
+@MainActor
+final class TimerModel: ObservableObject {
+    static let shared = TimerModel()
+
+    enum Phase: Equatable { case idle, running, paused, finished }
+
+    static let presets = [15, 25, 30, 45, 60]
+    static let sounds = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Purr", "Blow"]
+
+    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var remaining: TimeInterval
+    @Published private(set) var sessionLength: TimeInterval
+
+    /// Chosen focus length, in minutes. Persisted between launches.
+    @Published var minutes: Int {
+        didSet {
+            let clamped = min(max(minutes, 1), 240)
+            if clamped != minutes { minutes = clamped }  // doesn't re-trigger didSet
+            UserDefaults.standard.set(minutes, forKey: Keys.minutes)
+            if phase == .idle || phase == .finished { reset() }
+        }
+    }
+
+    /// Alarm sound name (a macOS system sound). Empty string means silent.
+    @Published var soundName: String {
+        didSet {
+            UserDefaults.standard.set(soundName, forKey: Keys.sound)
+            if !soundName.isEmpty { NSSound(named: NSSound.Name(soundName))?.play() }
+        }
+    }
+
+    /// Whether to flash the edges of every screen when time is up.
+    @Published var flashScreen: Bool {
+        didSet { UserDefaults.standard.set(flashScreen, forKey: Keys.flash) }
+    }
+
+    /// Fires once each time a session completes.
+    let didFinish = PassthroughSubject<Void, Never>()
+
+    private var endDate: Date?
+    private var ticker: Timer?
+    private var alarmTimer: Timer?
+    private var alarmPlays = 0
+    private var currentSound: NSSound?
+
+    private enum Keys {
+        static let minutes = "minutes"
+        static let sound = "soundName"
+        static let flash = "flashScreen"
+    }
+
+    private init() {
+        let defaults = UserDefaults.standard
+        let savedMinutes = defaults.object(forKey: Keys.minutes) as? Int ?? 30
+        minutes = savedMinutes
+        soundName = defaults.string(forKey: Keys.sound) ?? "Glass"
+        flashScreen = defaults.object(forKey: Keys.flash) as? Bool ?? true
+        sessionLength = TimeInterval(savedMinutes * 60)
+        remaining = TimeInterval(savedMinutes * 60)
+    }
+
+    // MARK: - Derived values
+
+    var progress: Double {
+        guard sessionLength > 0 else { return 0 }
+        return min(max(remaining / sessionLength, 0), 1)
+    }
+
+    var timeString: String { Self.format(remaining) }
+
+    var endTimeString: String? {
+        guard phase == .running, let endDate else { return nil }
+        return endDate.formatted(date: .omitted, time: .shortened)
+    }
+
+    var sessionMinutes: Int { Int((sessionLength / 60).rounded()) }
+
+    static func format(_ interval: TimeInterval) -> String {
+        let total = max(0, Int(interval.rounded(.up)))
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0
+            ? String(format: "%d:%02d:%02d", h, m, s)
+            : String(format: "%02d:%02d", m, s)
+    }
+
+    // MARK: - Controls
+
+    func toggle() {
+        switch phase {
+        case .idle, .finished: start()
+        case .running: pause()
+        case .paused: resume()
+        }
+    }
+
+    func start() {
+        stopAlarm()
+        sessionLength = TimeInterval(minutes * 60)
+        remaining = sessionLength
+        resume()
+    }
+
+    func resume() {
+        endDate = Date().addingTimeInterval(remaining)
+        phase = .running
+        startTicker()
+    }
+
+    func pause() {
+        guard phase == .running else { return }
+        tick()
+        guard phase == .running else { return }
+        stopTicker()
+        phase = .paused
+    }
+
+    func reset() {
+        stopTicker()
+        stopAlarm()
+        endDate = nil
+        phase = .idle
+        sessionLength = TimeInterval(minutes * 60)
+        remaining = sessionLength
+    }
+
+    func addMinutes(_ n: Int) {
+        let extra = TimeInterval(n * 60)
+        switch phase {
+        case .running:
+            endDate = endDate?.addingTimeInterval(extra)
+            sessionLength += extra
+            tick()
+        case .paused:
+            remaining += extra
+            sessionLength += extra
+        case .finished:
+            stopAlarm()
+            sessionLength = extra
+            remaining = extra
+            resume()
+        case .idle:
+            minutes += n
+        }
+    }
+
+    func stepDown() {
+        minutes = minutes > 10 ? ((minutes - 1) / 5) * 5 : minutes - 1
+    }
+
+    func stepUp() {
+        minutes = minutes >= 10 ? (minutes / 5 + 1) * 5 : minutes + 1
+    }
+
+    // MARK: - Ticking
+
+    private func startTicker() {
+        stopTicker()
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        ticker = timer
+        tick()
+    }
+
+    private func stopTicker() {
+        ticker?.invalidate()
+        ticker = nil
+    }
+
+    private func tick() {
+        guard phase == .running, let endDate else { return }
+        let left = endDate.timeIntervalSinceNow
+        if left <= 0 { complete() } else { remaining = left }
+    }
+
+    private func complete() {
+        stopTicker()
+        remaining = 0
+        endDate = nil
+        phase = .finished
+        playAlarm()
+        didFinish.send()
+    }
+
+    // MARK: - Alarm
+
+    private func playAlarm() {
+        stopAlarm()
+        guard !soundName.isEmpty else { return }
+        alarmPlays = 0
+        ringOnce()
+        let timer = Timer(timeInterval: 1.6, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.ringOnce() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        alarmTimer = timer
+    }
+
+    private func ringOnce() {
+        guard alarmPlays < 5, let sound = NSSound(named: NSSound.Name(soundName)) else {
+            alarmTimer?.invalidate()
+            alarmTimer = nil
+            return
+        }
+        sound.stop()
+        sound.play()
+        currentSound = sound
+        alarmPlays += 1
+    }
+
+    func stopAlarm() {
+        alarmTimer?.invalidate()
+        alarmTimer = nil
+        currentSound?.stop()
+        currentSound = nil
+    }
+}
