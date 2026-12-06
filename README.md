@@ -1,7 +1,5 @@
-<!-- TODO before launch: replace every placehold.co image with a real screenshot/GIF (e.g. docs/hero.gif), -->
-
 <p align="center">
-  <img src="https://placehold.co/900x500/1e1b4b/fde68a?text=Hero+GIF%3A+Focus+Time+floating+over+your+work" alt="Focus Time: a floating glass focus timer for macOS" width="900">
+  <img src="docs/images/hero.gif" alt="Focus Time: a floating glass focus timer for macOS, counting down" width="440">
 </p>
 
 <h1 align="center">⏳ Focus Time</h1>
@@ -50,7 +48,7 @@ Most timers fail in the same two ways:
 You will notice. That's the point.
 
 <p align="center">
-  <img src="https://placehold.co/800x420/0f172a/f97316?text=GIF%3A+time%27s+up+(glow+%2B+screen+flash)" alt="Time's up: the card glows and every screen edge flashes" width="800">
+  <img src="docs/images/alarm.gif" alt="Time's up: the ring turns orange, the card glows and shakes, and the screen edges flash" width="640">
 </p>
 
 ---
@@ -86,15 +84,11 @@ That's it. Focus Time is built, copied to `/Applications` and launched. 🎉
 | 🎨 | **Glass, Dark & Light themes** | Frosted glass that blurs what's behind it, or a solid dark or light card. |
 
 <p align="center">
-  <img src="https://placehold.co/280x280/111827/e5e7eb?text=Glass" alt="Glass theme" width="260">
-  <img src="https://placehold.co/280x280/18181b/a1a1aa?text=Dark" alt="Dark theme" width="260">
-  <img src="https://placehold.co/280x280/f8fafc/334155?text=Light" alt="Light theme" width="260">
+  <img src="docs/images/theme-glass.png" alt="Glass theme" width="260">
+  <img src="docs/images/theme-dark.png" alt="Dark theme" width="260">
+  <img src="docs/images/theme-light.png" alt="Light theme" width="260">
 </p>
 <p align="center"><i>Glass · Dark · Light</i></p>
-
-<p align="center">
-  <img src="https://placehold.co/700x300/1e293b/cbd5e1?text=Screenshot%3A+menu+bar+item+and+settings+menu" alt="Menu bar item and settings" width="700">
-</p>
 
 ---
 
@@ -106,10 +100,6 @@ That's it. Focus Time is built, copied to `/Applications` and launched. 🎉
 > **— Your name, your role**
 
 > *"Want to be featured? Open an issue or tag the project when you share it."*
-
-<p align="center">
-  <img src="https://placehold.co/700x120/f1f5f9/64748b?text=Used+by%3A+your+logo+here" alt="Used by (placeholder)" width="700">
-</p>
 
 ---
 
