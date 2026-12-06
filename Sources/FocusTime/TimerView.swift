@@ -152,13 +152,29 @@ struct TimerView: View {
                 StepButton(systemName: "plus", help: "Longer") { model.stepUp() }
             }
         case .running:
-            Label("Ends at \(model.endTimeString ?? "")", systemImage: "clock")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.secondary)
+            VStack(spacing: 3) {
+                Label("Ends at \(model.endTimeString ?? "")", systemImage: "clock")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                startedText
+            }
         case .paused:
-            Label("Paused", systemImage: "pause.circle")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(.secondary)
+            VStack(spacing: 3) {
+                Label("Paused", systemImage: "pause.circle")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                startedText
+            }
+        }
+    }
+
+    /// Small, low-key "Started 3:15 PM" line.
+    @ViewBuilder
+    private var startedText: some View {
+        if let start = model.startTimeString {
+            Text("Started \(start)")
+                .font(.system(size: 10, weight: .regular, design: .rounded))
+                .foregroundStyle(.tertiary)
         }
     }
 
