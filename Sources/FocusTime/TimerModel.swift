@@ -19,6 +19,8 @@ final class TimerModel: ObservableObject {
     @Published private(set) var sessionLength: TimeInterval
     /// When the current session was started (nil while idle).
     @Published private(set) var startDate: Date?
+    /// Duration chosen when the session started, excluding later +5 extensions.
+    @Published private(set) var plannedMinutes: Int?
 
     /// Chosen focus length, in minutes. Persisted between launches.
     @Published var minutes: Int {
@@ -88,6 +90,12 @@ final class TimerModel: ObservableObject {
 
     var sessionMinutes: Int { Int((sessionLength / 60).rounded()) }
 
+    var durationText: String? {
+        guard let planned = plannedMinutes else { return nil }
+        let extra = sessionMinutes - planned
+        return extra > 0 ? "\(planned) min session (+\(extra))" : "\(planned) min session"
+    }
+
     static func format(_ interval: TimeInterval) -> String {
         let total = max(0, Int(interval.rounded(.up)))
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
@@ -111,6 +119,7 @@ final class TimerModel: ObservableObject {
         sessionLength = TimeInterval(minutes * 60)
         remaining = sessionLength
         startDate = Date()
+        plannedMinutes = minutes
         resume()
     }
 
@@ -133,6 +142,7 @@ final class TimerModel: ObservableObject {
         stopAlarm()
         endDate = nil
         startDate = nil
+        plannedMinutes = nil
         phase = .idle
         sessionLength = TimeInterval(minutes * 60)
         remaining = sessionLength
@@ -153,6 +163,7 @@ final class TimerModel: ObservableObject {
             sessionLength = extra
             remaining = extra
             startDate = Date()
+            plannedMinutes = n
             resume()
         case .idle:
             minutes += n

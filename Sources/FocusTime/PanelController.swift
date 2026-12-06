@@ -35,7 +35,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 @MainActor
 final class PanelController {
     static let shared = PanelController()
-    static let panelSize = NSSize(width: 280, height: 340)
+    static let panelSize = NSSize(width: 280, height: 354)
 
     let panel: FloatingPanel
     private let autosaveName = "FocusTimePanel"

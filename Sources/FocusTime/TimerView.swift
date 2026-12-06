@@ -19,7 +19,7 @@ struct TimerView: View {
         VStack(spacing: 14) {
             header
             ring
-            middleRow.frame(height: 30)
+            middleRow.frame(height: 44)
             controls
         }
         .padding(.horizontal, 18)
@@ -152,19 +152,31 @@ struct TimerView: View {
                 StepButton(systemName: "plus", help: "Longer") { model.stepUp() }
             }
         case .running:
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Label("Ends at \(model.endTimeString ?? "")", systemImage: "clock")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
+                durationLine
                 startedText
             }
         case .paused:
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Label("Paused", systemImage: "pause.circle")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
+                durationLine
                 startedText
             }
+        }
+    }
+
+    /// Small, low-key "25 min session" line (shows any +5 extensions).
+    @ViewBuilder
+    private var durationLine: some View {
+        if let duration = model.durationText {
+            Text(duration)
+                .font(.system(size: 10, weight: .regular, design: .rounded))
+                .foregroundStyle(.tertiary)
         }
     }
 
