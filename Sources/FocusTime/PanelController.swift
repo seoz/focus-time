@@ -145,6 +145,18 @@ final class PanelController {
             .sink { [weak self] _ in self?.applyDesktopBehavior(reassign: true) }
             .store(in: &cancellables)
 
+        // Solid and glass cards cast differently shaped shadows; recompute after the redraw.
+        model.$theme
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    MainActor.assumeIsolated { self?.panel.invalidateShadow() }
+                }
+            }
+            .store(in: &cancellables)
+
         model.$pinnedScreenName
             .dropFirst()
             .removeDuplicates()

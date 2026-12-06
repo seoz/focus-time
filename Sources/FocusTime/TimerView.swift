@@ -14,6 +14,7 @@ struct TimerView: View {
     @StateObject private var hover = HoverState()
     private var hovering: Bool { hover.isHovering }
     private let corner: CGFloat = 28
+    private var palette: Palette { model.theme.palette }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -26,20 +27,30 @@ struct TimerView: View {
         .padding(.top, 14)
         .padding(.bottom, 18)
         .frame(width: PanelController.panelSize.width, height: PanelController.panelSize.height)
-        .background(VisualEffectBackground(cornerRadius: corner))
+        .background(cardBackground)
         .overlay(
             RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                .strokeBorder(palette.border, lineWidth: 1)
         )
         .overlay(finishedGlow)
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, model.theme.colorScheme)
+        .environment(\.palette, palette)
         .onHover { hover.isHovering = $0 }
         .contextMenu {
             SettingsMenuItems(model: model)
             Divider()
             Button("Hide Timer", action: onClose)
             Button("Quit Focus Time") { NSApp.terminate(nil) }
+        }
+    }
+
+    @ViewBuilder
+    private var cardBackground: some View {
+        if let fill = model.theme.solidFill {
+            SolidBackground(cornerRadius: corner, top: fill.top, bottom: fill.bottom)
+        } else {
+            VisualEffectBackground(cornerRadius: corner)
         }
     }
 
@@ -50,9 +61,9 @@ struct TimerView: View {
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(palette.icon)
                     .frame(width: 18, height: 18)
-                    .background(Circle().fill(Color.white.opacity(0.12)))
+                    .background(Circle().fill(palette.controlStroke))
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -98,7 +109,7 @@ struct TimerView: View {
         let finished = model.phase == .finished
         return ZStack {
             Circle()
-                .stroke(Color.white.opacity(0.08), lineWidth: 12)
+                .stroke(palette.ringTrack, lineWidth: 12)
 
             Circle()
                 .trim(from: 0, to: finished ? 1 : model.progress)
@@ -120,7 +131,7 @@ struct TimerView: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(palette.primary)
             }
             .padding(.horizontal, 22)
         }
@@ -139,10 +150,10 @@ struct TimerView: View {
                     Button { model.minutes = m } label: {
                         Text("\(m)")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(model.minutes == m ? 1 : 0.75))
+                            .foregroundStyle(model.minutes == m ? palette.chipTextSelected : palette.chipText)
                             .frame(width: 32, height: 26)
                             .background(
-                                Capsule().fill(Color.white.opacity(model.minutes == m ? 0.24 : 0.07))
+                                Capsule().fill(model.minutes == m ? palette.chipFillSelected : palette.chipFill)
                             )
                             .contentShape(Capsule())
                     }
@@ -238,6 +249,9 @@ struct SettingsMenuItems: View {
     @ObservedObject var model: TimerModel
 
     var body: some View {
+        Picker("Theme", selection: $model.theme) {
+            ForEach(AppTheme.allCases) { Text($0.title).tag($0) }
+        }
         Picker("Alarm Sound", selection: $model.soundName) {
             Text("None").tag("")
             ForEach(TimerModel.sounds, id: \.self) { Text($0).tag($0) }
@@ -281,6 +295,7 @@ struct CircleButton: View {
     var action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.palette) private var palette
 
     var body: some View {
         Button(action: action) {
@@ -291,10 +306,10 @@ struct CircleButton: View {
                     Text(text ?? "").font(.system(size: 13, weight: .semibold, design: .rounded))
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(palette.primary)
             .frame(width: 40, height: 40)
-            .background(Circle().fill(Color.white.opacity(0.1)))
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .background(Circle().fill(palette.controlFill))
+            .overlay(Circle().strokeBorder(palette.controlStroke, lineWidth: 1))
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -308,11 +323,13 @@ struct StepButton: View {
     var help: String
     var action: () -> Void
 
+    @Environment(\.palette) private var palette
+
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(palette.icon)
                 .frame(width: 24, height: 26)
                 .contentShape(Rectangle())
         }
@@ -351,6 +368,47 @@ struct VisualEffectBackground: NSViewRepresentable {
 }
 
 final class DraggableEffectView: NSVisualEffectView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}
+
+/// Opaque rounded card for the Dark and Light themes, drawn by a layer-backed
+/// NSView so dragging on the background still moves the window.
+struct SolidBackground: NSViewRepresentable {
+    var cornerRadius: CGFloat
+    var top: NSColor
+    var bottom: NSColor
+
+    func makeNSView(context: Context) -> DraggableGradientView {
+        let view = DraggableGradientView()
+        updateNSView(view, context: context)
+        return view
+    }
+
+    func updateNSView(_ view: DraggableGradientView, context: Context) {
+        view.gradient.colors = [top.cgColor, bottom.cgColor]
+        view.gradient.cornerRadius = cornerRadius
+    }
+}
+
+final class DraggableGradientView: NSView {
+    let gradient = CAGradientLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        // Unflipped layer coordinates: y = 1 is the top edge.
+        gradient.startPoint = CGPoint(x: 0.5, y: 1)
+        gradient.endPoint = CGPoint(x: 0.5, y: 0)
+        gradient.cornerCurve = .continuous
+        gradient.masksToBounds = true
+        layer = gradient
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
     override var mouseDownCanMoveWindow: Bool { true }
     override func mouseDown(with event: NSEvent) {
         window?.performDrag(with: event)

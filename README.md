@@ -18,11 +18,13 @@ and clearly when time is up.
   - a macOS notification banner appears
 - **Menu bar item** shows the remaining time, with all controls, settings, Show/Hide
   Timer and Quit. No Dock icon.
+- **Themes**: Glass (the default frosted, translucent card that blurs what's behind it),
+  Dark (solid dark card) and Light (solid light card). Switch any time from the Theme menu.
 - **Desktop & screen pinning**: show the timer on all desktops (default) or keep it on
   one desktop ("This Desktop Only" sticks it to the desktop that is active when you pick
   it), and pin it to a specific monitor. If you drag it off the pinned monitor it slides
   back; if that monitor is unplugged it stays put and returns when the monitor reconnects.
-- Right-click the card (or use the ••• button on hover) for sound, flash, desktop and screen settings.
+- Right-click the card (or use the ••• button on hover) for theme, sound, flash, desktop and screen settings.
 
 ## Requirements
 

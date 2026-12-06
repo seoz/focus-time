@@ -45,6 +45,11 @@ final class TimerModel: ObservableObject {
         didSet { UserDefaults.standard.set(flashScreen, forKey: Keys.flash) }
     }
 
+    /// Look of the floating card: Glass (default), Dark or Light.
+    @Published var theme: AppTheme {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: Keys.theme) }
+    }
+
     /// true: the timer follows you onto every desktop (Space).
     /// false: it stays on the desktop it was on when this was chosen.
     @Published var showOnAllDesktops: Bool {
@@ -79,6 +84,7 @@ final class TimerModel: ObservableObject {
         static let sound = "soundName"
         static let flash = "flashScreen"
         static let allDesktops = "showOnAllDesktops"
+        static let theme = "appearance"
         static let pinnedScreen = "pinnedScreenName"
     }
 
@@ -89,6 +95,7 @@ final class TimerModel: ObservableObject {
         soundName = defaults.string(forKey: Keys.sound) ?? "Glass"
         flashScreen = defaults.object(forKey: Keys.flash) as? Bool ?? true
         showOnAllDesktops = defaults.object(forKey: Keys.allDesktops) as? Bool ?? true
+        theme = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:)) ?? .glass
         pinnedScreenName = defaults.string(forKey: Keys.pinnedScreen) ?? ""
         sessionLength = TimeInterval(savedMinutes * 60)
         remaining = TimeInterval(savedMinutes * 60)
