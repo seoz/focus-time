@@ -19,7 +19,7 @@ struct TimerView: View {
         VStack(spacing: 14) {
             header
             ring
-            middleRow.frame(height: 44)
+            middleRow.frame(height: 34)
             controls
         }
         .padding(.horizontal, 18)
@@ -152,39 +152,27 @@ struct TimerView: View {
                 StepButton(systemName: "plus", help: "Longer") { model.stepUp() }
             }
         case .running:
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 Label("Ends at \(model.endTimeString ?? "")", systemImage: "clock")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
-                durationLine
                 startedText
             }
         case .paused:
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 Label("Paused", systemImage: "pause.circle")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
-                durationLine
                 startedText
             }
         }
     }
 
-    /// Small, low-key "25 min session" line (shows any +5 extensions).
-    @ViewBuilder
-    private var durationLine: some View {
-        if let duration = model.durationText {
-            Text(duration)
-                .font(.system(size: 10, weight: .regular, design: .rounded))
-                .foregroundStyle(.tertiary)
-        }
-    }
-
-    /// Small, low-key "Started 3:15 PM" line.
+    /// Small, low-key "Started 3:15 PM (30 min)" line; "+5" notes any extensions.
     @ViewBuilder
     private var startedText: some View {
         if let start = model.startTimeString {
-            Text("Started \(start)")
+            Text("Started \(start)" + (model.durationText.map { " (\($0))" } ?? ""))
                 .font(.system(size: 10, weight: .regular, design: .rounded))
                 .foregroundStyle(.tertiary)
         }

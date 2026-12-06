@@ -93,7 +93,7 @@ final class TimerModel: ObservableObject {
     var durationText: String? {
         guard let planned = plannedMinutes else { return nil }
         let extra = sessionMinutes - planned
-        return extra > 0 ? "\(planned) min session (+\(extra))" : "\(planned) min session"
+        return extra > 0 ? "\(planned) min +\(extra)" : "\(planned) min"
     }
 
     static func format(_ interval: TimeInterval) -> String {
