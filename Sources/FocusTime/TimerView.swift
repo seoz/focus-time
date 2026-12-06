@@ -243,6 +243,17 @@ struct SettingsMenuItems: View {
             ForEach(TimerModel.sounds, id: \.self) { Text($0).tag($0) }
         }
         Toggle("Flash Screen When Done", isOn: $model.flashScreen)
+        Picker("Desktop", selection: $model.showOnAllDesktops) {
+            Text("All Desktops").tag(true)
+            Text("This Desktop Only").tag(false)
+        }
+        Picker("Screen", selection: $model.pinnedScreenName) {
+            Text("Any Screen").tag("")
+            ForEach(model.screenNames, id: \.self) { Text($0).tag($0) }
+            if !model.pinnedScreenName.isEmpty && !model.screenNames.contains(model.pinnedScreenName) {
+                Text("\(model.pinnedScreenName) (disconnected)").tag(model.pinnedScreenName)
+            }
+        }
     }
 }
 

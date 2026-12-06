@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// A borderless, translucent panel that floats above other windows and
@@ -39,6 +40,11 @@ final class PanelController {
 
     let panel: FloatingPanel
     private let autosaveName = "FocusTimePanel"
+    private let model = TimerModel.shared
+    private var cancellables = Set<AnyCancellable>()
+    private var moveCheck: DispatchWorkItem?
+    /// Set while the app itself moves the panel, so the drag handler ignores it.
+    private var movingProgrammatically = false
 
     private init() {
         let size = Self.panelSize
@@ -49,26 +55,136 @@ final class PanelController {
         host.frame = NSRect(origin: .zero, size: size)
         panel.contentView = host
 
-        if !panel.setFrameUsingName(autosaveName) {
+        // Read the saved position before turning on autosave: AppKit applies its own
+        // restore when the autosave name is set, and that one moves panels saved on a
+        // secondary monitor onto the main screen.
+        let savedOrigin = savedFrameOrigin()
+        panel.setFrameAutosaveName(autosaveName)
+        if let origin = savedOrigin {
+            panel.setFrame(NSRect(origin: origin, size: size), display: false)
+        } else {
+            panel.setContentSize(size)
             placeTopRight()
         }
-        panel.setContentSize(size)
-        panel.setFrameAutosaveName(autosaveName)
+
+        applyDesktopBehavior(reassign: false)
+        observeSettings()
     }
 
-    private func placeTopRight() {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+    // MARK: - Placement
+
+    /// The last saved position, if it is still on a connected screen.
+    private func savedFrameOrigin() -> NSPoint? {
+        guard let saved = UserDefaults.standard.string(forKey: "NSWindow Frame \(autosaveName)") else {
+            return nil
+        }
+        let numbers = saved.split(separator: " ").compactMap { Double($0) }
+        guard numbers.count >= 4 else { return nil }
+        let frame = NSRect(x: numbers[0], y: numbers[1], width: Self.panelSize.width, height: Self.panelSize.height)
+        guard NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }) else { return nil }
+        return frame.origin
+    }
+
+    private func placeTopRight(on target: NSScreen? = nil, animate: Bool = false) {
+        guard let screen = target ?? NSScreen.screens.first else { return }
         let visible = screen.visibleFrame
         let size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: visible.maxX - size.width - 24,
-                                     y: visible.maxY - size.height - 24))
+        let origin = NSPoint(x: visible.maxX - size.width - 24,
+                             y: visible.maxY - size.height - 24)
+        movingProgrammatically = true
+        defer { movingProgrammatically = false }
+        if animate {
+            panel.animator().setFrame(NSRect(origin: origin, size: size), display: true)
+        } else {
+            panel.setFrameOrigin(origin)
+        }
+    }
+
+    /// The connected screen the timer is pinned to, if any.
+    private var pinnedScreen: NSScreen? {
+        let name = model.pinnedScreenName
+        guard !name.isEmpty else { return nil }
+        return NSScreen.screens.first { $0.localizedName == name }
+    }
+
+    /// Moves the panel back onto its pinned screen if it has wandered off.
+    /// If the pinned screen isn't connected, leaves it alone (unless it's off-screen entirely).
+    private func enforcePlacement(animate: Bool) {
+        let center = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
+        if let screen = pinnedScreen {
+            if !screen.frame.contains(center) { placeTopRight(on: screen, animate: animate) }
+        } else if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
+            // Bring it back if a display was disconnected and it ended up off-screen.
+            placeTopRight(animate: animate)
+        }
+    }
+
+    // MARK: - Desktop (Space) behaviour
+
+    /// macOS has no public API to target a specific desktop, so "This Desktop Only"
+    /// makes the panel a normal managed window: it sticks to the desktop that is
+    /// active when the option is chosen (or where it's dragged in Mission Control).
+    private func applyDesktopBehavior(reassign: Bool) {
+        panel.collectionBehavior = model.showOnAllDesktops
+            ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+            : [.managed, .fullScreenAuxiliary]
+        if reassign && panel.isVisible {
+            // Re-ordering in assigns the window to the currently active desktop.
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+    }
+
+    // MARK: - Observers
+
+    private func observeSettings() {
+        model.$showOnAllDesktops
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.applyDesktopBehavior(reassign: true) }
+            .store(in: &cancellables)
+
+        model.$pinnedScreenName
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.enforcePlacement(animate: true) }
+            .store(in: &cancellables)
+
+        NotificationCenter.default
+            .publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.model.refreshScreenNames()
+                self?.enforcePlacement(animate: true)
+            }
+            .store(in: &cancellables)
+
+        // After the user drags the timer, snap it back if it left the pinned screen.
+        // Debounced so it doesn't fight the drag itself.
+        NotificationCenter.default
+            .publisher(for: NSWindow.didMoveNotification, object: panel)
+            .sink { [weak self] _ in self?.scheduleMoveCheck() }
+            .store(in: &cancellables)
+    }
+
+    private func scheduleMoveCheck() {
+        guard !movingProgrammatically else { return }
+        moveCheck?.cancel()
+        guard !model.pinnedScreenName.isEmpty else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.panel.isVisible else { return }
+                self.enforcePlacement(animate: true)
+            }
+        }
+        moveCheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     func show() {
-        // Bring it back if a display was disconnected and it ended up off-screen.
-        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
-            placeTopRight()
-        }
+        enforcePlacement(animate: false)
         panel.orderFrontRegardless()
     }
 

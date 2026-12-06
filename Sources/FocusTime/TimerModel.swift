@@ -45,6 +45,26 @@ final class TimerModel: ObservableObject {
         didSet { UserDefaults.standard.set(flashScreen, forKey: Keys.flash) }
     }
 
+    /// true: the timer follows you onto every desktop (Space).
+    /// false: it stays on the desktop it was on when this was chosen.
+    @Published var showOnAllDesktops: Bool {
+        didSet { UserDefaults.standard.set(showOnAllDesktops, forKey: Keys.allDesktops) }
+    }
+
+    /// Name (NSScreen.localizedName) of the screen the timer is pinned to.
+    /// Empty string means any screen.
+    @Published var pinnedScreenName: String {
+        didSet { UserDefaults.standard.set(pinnedScreenName, forKey: Keys.pinnedScreen) }
+    }
+
+    /// Names of the currently connected screens, for the Screen menu.
+    @Published private(set) var screenNames: [String] = []
+
+    func refreshScreenNames() {
+        let names = NSScreen.screens.map(\.localizedName)
+        if names != screenNames { screenNames = names }
+    }
+
     /// Fires once each time a session completes.
     let didFinish = PassthroughSubject<Void, Never>()
 
@@ -58,6 +78,8 @@ final class TimerModel: ObservableObject {
         static let minutes = "minutes"
         static let sound = "soundName"
         static let flash = "flashScreen"
+        static let allDesktops = "showOnAllDesktops"
+        static let pinnedScreen = "pinnedScreenName"
     }
 
     private init() {
@@ -66,8 +88,11 @@ final class TimerModel: ObservableObject {
         minutes = savedMinutes
         soundName = defaults.string(forKey: Keys.sound) ?? "Glass"
         flashScreen = defaults.object(forKey: Keys.flash) as? Bool ?? true
+        showOnAllDesktops = defaults.object(forKey: Keys.allDesktops) as? Bool ?? true
+        pinnedScreenName = defaults.string(forKey: Keys.pinnedScreen) ?? ""
         sessionLength = TimeInterval(savedMinutes * 60)
         remaining = TimeInterval(savedMinutes * 60)
+        refreshScreenNames()
     }
 
     // MARK: - Derived values
