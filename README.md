@@ -1,4 +1,4 @@
-<!-- TODO before launch: replace every placehold.co image with a real screenshot/GIF (e.g. docs/hero.gif), fill in the Discord link, add a LICENSE file and update the license badge. -->
+<!-- TODO before launch: replace every placehold.co image with a real screenshot/GIF (e.g. docs/hero.gif), -->
 
 <p align="center">
   <img src="https://placehold.co/900x500/1e1b4b/fde68a?text=Hero+GIF%3A+Focus+Time+floating+over+your+work" alt="Focus Time: a floating glass focus timer for macOS" width="900">
@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/build-.%2Fbuild.sh-22C55E?style=for-the-badge" alt="Build with ./build.sh">
   <br>
   <a href="https://github.com/seoz/focus-time/stargazers"><img src="https://img.shields.io/github/stars/seoz/focus-time?style=for-the-badge&logo=github&color=FACC15" alt="GitHub stars"></a>
-  <img src="https://img.shields.io/badge/license-TBD-lightgrey?style=for-the-badge" alt="License (to be added)">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-3B82F6?style=for-the-badge" alt="BSD 3-Clause License"></a>
   <a href="https://twitter.com/intent/tweet?text=Focus%20Time%3A%20a%20floating%20glass%20focus%20timer%20for%20macOS%20that%20you%20can%27t%20ignore%20%E2%8F%B3&url=https%3A%2F%2Fgithub.com%2Fseoz%2Ffocus-time"><img src="https://img.shields.io/badge/Share%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Share on X"></a>
 </p>
 
@@ -121,7 +121,6 @@ If Focus Time kept you on track even once, help other people find it:
   <a href="https://github.com/seoz/focus-time/stargazers"><img src="https://img.shields.io/badge/⭐%20Star%20this%20repo-FACC15?style=for-the-badge&logo=github&logoColor=black" alt="Star this repository"></a>
   <a href="https://twitter.com/intent/tweet?text=Focus%20Time%3A%20a%20floating%20glass%20focus%20timer%20for%20macOS%20that%20you%20can%27t%20ignore%20%E2%8F%B3&url=https%3A%2F%2Fgithub.com%2Fseoz%2Ffocus-time"><img src="https://img.shields.io/badge/Share%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Share on X"></a>
   <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fseoz%2Ffocus-time"><img src="https://img.shields.io/badge/Share%20on%20LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="Share on LinkedIn"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join our Discord (link coming soon)"></a>
 </p>
 
 > **⭐ Every star helps more people take back their focus.**
@@ -193,6 +192,12 @@ build.sh
 Built with **Swift**, **SwiftUI** and **AppKit** as a plain Swift package: no Xcode project needed.
 
 </details>
+
+---
+
+## 📄 License
+
+Focus Time is released under the [BSD 3-Clause License](LICENSE).
 
 ---
 
