@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.setActivationPolicy(.accessory)
 
         PanelController.shared.show()
+        _ = MenuBarController.shared
 
         if Notifier.isAvailable {
             UNUserNotificationCenter.current().delegate = self

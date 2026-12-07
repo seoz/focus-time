@@ -50,7 +50,7 @@ final class PanelController {
         let size = Self.panelSize
         panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: size))
 
-        let root = TimerView(model: TimerModel.shared, onClose: { PanelController.shared.hide() })
+        let root = TimerView(model: TimerModel.shared, onClose: { PanelController.shared.hide() }, hover: HoverState())
         let host = FirstMouseHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: size)
         panel.contentView = host

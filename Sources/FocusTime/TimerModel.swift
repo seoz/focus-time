@@ -16,7 +16,17 @@ final class TimerModel: ObservableObject {
     static let sounds = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Purr", "Blow"]
 
     @Published private(set) var phase: Phase = .idle
-    @Published private(set) var remaining: TimeInterval
+
+    /// The countdown lives in its own object. It changes several times a second
+    /// while running, and anything observing TimerModel (including the open
+    /// right-click, ••• and menu bar menus) would otherwise be rebuilt on every
+    /// tick, which resets the highlighted item and swallows clicks.
+    let clock = TimerClock()
+
+    private(set) var remaining: TimeInterval {
+        get { clock.remaining }
+        set { clock.remaining = newValue }
+    }
     @Published private(set) var sessionLength: TimeInterval
     /// When the current session was started (nil while idle).
     @Published private(set) var startDate: Date?
@@ -106,7 +116,7 @@ final class TimerModel: ObservableObject {
         theme = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:)) ?? .glass
         pinnedScreenName = defaults.string(forKey: Keys.pinnedScreen) ?? ""
         sessionLength = TimeInterval(savedMinutes * 60)
-        remaining = TimeInterval(savedMinutes * 60)
+        clock.remaining = TimeInterval(savedMinutes * 60)
         refreshScreenNames()
     }
 
@@ -288,4 +298,11 @@ final class TimerModel: ObservableObject {
         currentSound?.stop()
         currentSound = nil
     }
+}
+
+/// The live countdown, published separately from TimerModel so that only the
+/// views that show the time redraw on every tick.
+@MainActor
+final class TimerClock: ObservableObject {
+    @Published var remaining: TimeInterval = 0
 }

@@ -3,13 +3,11 @@ import SwiftUI
 @main
 struct FocusTimeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @ObservedObject private var model = TimerModel.shared
 
+    // The menu bar item is an AppKit NSStatusItem (see MenuBarController), so
+    // the app needs no window scenes of its own. An empty Settings scene keeps
+    // SwiftUI happy without opening anything.
     var body: some Scene {
-        MenuBarExtra {
-            MenuBarContent(model: model)
-        } label: {
-            MenuBarLabel(model: model)
-        }
+        Settings { EmptyView() }
     }
 }

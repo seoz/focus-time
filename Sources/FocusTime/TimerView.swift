@@ -9,10 +9,10 @@ struct TimerView: View {
     @ObservedObject var model: TimerModel
     var onClose: () -> Void
 
-    // Held in a StateObject rather than @State: @State is a macro in the current
-    // SDK, and the Command Line Tools toolchain ships without the SwiftUI macro plugin.
-    @StateObject private var hover = HoverState()
-    private var hovering: Bool { hover.isHovering }
+    /// Deliberately not observed here: only the controls that fade in on hover
+    /// watch it (see HoverReveal), so moving the pointer in and out, as opening a
+    /// menu does, doesn't rebuild the whole card and its menus.
+    let hover: HoverState
     private let corner: CGFloat = 28
     private var palette: Palette { model.theme.palette }
 
@@ -68,7 +68,7 @@ struct TimerView: View {
             }
             .buttonStyle(.plain)
             .help("Hide timer (Focus Time stays in the menu bar)")
-            .opacity(hovering ? 1 : 0)
+            .modifier(HoverReveal(hover: hover))
 
             Spacer()
             Text("FOCUS TIME")
@@ -89,7 +89,7 @@ struct TimerView: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .frame(width: 18, height: 18)
-            .opacity(hovering ? 1 : 0)
+            .modifier(HoverReveal(hover: hover))
         }
         .frame(height: 18)
     }
@@ -107,7 +107,7 @@ struct TimerView: View {
 
     private var ring: some View {
         let finished = model.phase == .finished
-        return ZStack {
+        return ClockReader(clock: model.clock) { ZStack {
             Circle()
                 .stroke(palette.ringTrack, lineWidth: 12)
 
@@ -134,7 +134,7 @@ struct TimerView: View {
                     .foregroundStyle(palette.primary)
             }
             .padding(.horizontal, 22)
-        }
+        } }
         .frame(width: 172, height: 172)
     }
 
@@ -244,6 +244,24 @@ struct TimerView: View {
 }
 
 // MARK: - Building blocks
+
+/// Redraws its content on every tick of the countdown. Wrap only the parts that
+/// show the time in this, so the rest of the view (and its menus) stay put.
+/// Shows its content only while the pointer is over the card.
+struct HoverReveal: ViewModifier {
+    @ObservedObject var hover: HoverState
+
+    func body(content: Content) -> some View {
+        content.opacity(hover.isHovering ? 1 : 0)
+    }
+}
+
+struct ClockReader<Content: View>: View {
+    @ObservedObject var clock: TimerClock
+    @ViewBuilder var content: () -> Content
+
+    var body: some View { content() }
+}
 
 struct SettingsMenuItems: View {
     @ObservedObject var model: TimerModel
