@@ -73,7 +73,7 @@ That's it. Focus Time is built, copied to `/Applications` and launched. 🎉
 | | Feature | What it does |
 |---|---|---|
 | 🪟 | **Always-on-top glass card** | Borderless and translucent, floats above other windows, on every Space and over full-screen apps. Drag it anywhere; it remembers where you left it. |
-| ⏱️ | **One-tap presets** | 15 · 25 · 30 · 45 · 60 minutes, plus **− / +** to fine-tune anywhere from 1 to 240 minutes. |
+| ⏱️ | **One-tap presets** | 5 · 10 · 15 · 30 · 60 minutes, plus **− / +** to fine-tune anywhere from 1 to 240 minutes. |
 | 🌀 | **Ring countdown** | A gradient progress ring that drains as your session runs. |
 | 🕒 | **Know exactly where you stand** | Shows when the session **ends**, when it **started**, and the duration you set (with any **+5** extensions noted). |
 | ⏯️ | **Pause, resume, reset, +5** | Press **Space** to start or pause when the timer is focused. |

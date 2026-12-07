@@ -11,7 +11,7 @@ final class TimerModel: ObservableObject {
 
     enum Phase: Equatable { case idle, running, paused, finished }
 
-    static let presets = [15, 25, 30, 45, 60]
+    static let presets = [5, 10, 15, 30, 60]
     static let sounds = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Purr", "Blow"]
 
     @Published private(set) var phase: Phase = .idle
