@@ -12,6 +12,7 @@ final class TimerModel: ObservableObject {
     enum Phase: Equatable { case idle, running, paused, finished }
 
     static let presets = [5, 10, 15, 30, 60]
+    static let alarmLengths = [5, 10, 15, 30, 60]
     static let sounds = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Purr", "Blow"]
 
     @Published private(set) var phase: Phase = .idle
@@ -45,6 +46,11 @@ final class TimerModel: ObservableObject {
         didSet { UserDefaults.standard.set(flashScreen, forKey: Keys.flash) }
     }
 
+    /// How long the alarm sound and screen flash last, in seconds.
+    @Published var alarmSeconds: Int {
+        didSet { UserDefaults.standard.set(alarmSeconds, forKey: Keys.alarmSeconds) }
+    }
+
     /// Look of the floating card: Glass (default), Dark or Light.
     @Published var theme: AppTheme {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: Keys.theme) }
@@ -76,13 +82,14 @@ final class TimerModel: ObservableObject {
     private var endDate: Date?
     private var ticker: Timer?
     private var alarmTimer: Timer?
-    private var alarmPlays = 0
+    private var alarmEnd: Date?
     private var currentSound: NSSound?
 
     private enum Keys {
         static let minutes = "minutes"
         static let sound = "soundName"
         static let flash = "flashScreen"
+        static let alarmSeconds = "alarmSeconds"
         static let allDesktops = "showOnAllDesktops"
         static let theme = "appearance"
         static let pinnedScreen = "pinnedScreenName"
@@ -94,6 +101,7 @@ final class TimerModel: ObservableObject {
         minutes = savedMinutes
         soundName = defaults.string(forKey: Keys.sound) ?? "Glass"
         flashScreen = defaults.object(forKey: Keys.flash) as? Bool ?? true
+        alarmSeconds = defaults.object(forKey: Keys.alarmSeconds) as? Int ?? 15
         showOnAllDesktops = defaults.object(forKey: Keys.allDesktops) as? Bool ?? true
         theme = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:)) ?? .glass
         pinnedScreenName = defaults.string(forKey: Keys.pinnedScreen) ?? ""
@@ -247,30 +255,36 @@ final class TimerModel: ObservableObject {
     private func playAlarm() {
         stopAlarm()
         guard !soundName.isEmpty else { return }
-        alarmPlays = 0
+        alarmEnd = Date().addingTimeInterval(TimeInterval(alarmSeconds))
         ringOnce()
-        let timer = Timer(timeInterval: 1.6, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.ringOnce() }
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.alarmTick() }
         }
         RunLoop.main.add(timer, forMode: .common)
         alarmTimer = timer
     }
 
-    private func ringOnce() {
-        guard alarmPlays < 5, let sound = NSSound(named: NSSound.Name(soundName)) else {
-            alarmTimer?.invalidate()
-            alarmTimer = nil
+    /// Rings again whenever the previous chime has finished, and stops
+    /// everything once the alarm length is up, so it ends with the flash.
+    private func alarmTick() {
+        guard let alarmEnd, Date() < alarmEnd else {
+            stopAlarm()
             return
         }
+        if currentSound?.isPlaying != true { ringOnce() }
+    }
+
+    private func ringOnce() {
+        guard let sound = NSSound(named: NSSound.Name(soundName)) else { return }
         sound.stop()
         sound.play()
         currentSound = sound
-        alarmPlays += 1
     }
 
     func stopAlarm() {
         alarmTimer?.invalidate()
         alarmTimer = nil
+        alarmEnd = nil
         currentSound?.stop()
         currentSound = nil
     }

@@ -135,7 +135,7 @@ The app is ad-hoc signed by the build script. For quick development you can also
 <details>
 <summary><b>⚙️ Settings and controls</b></summary>
 
-- **Right-click the card** (or use the **•••** button on hover) for theme, sound, screen flash, desktop and screen settings.
+- **Right-click the card** (or use the **•••** button on hover) for theme, sound, screen flash, alarm length (15 seconds by default), desktop and screen settings.
 - The **menu bar item** has every control plus Show/Hide Timer and Quit.
 - **Space** starts or pauses the timer when the card is focused.
 - Settings are saved automatically and restored at launch.
