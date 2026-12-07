@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let model = TimerModel.shared
         PanelController.shared.show()
         PanelController.shared.shake()
-        if model.flashScreen { screenFlash.flash() }
+        if model.flashScreen { screenFlash.flash(duration: TimeInterval(model.alarmSeconds)) }
         Notifier.postFinished(minutes: model.sessionMinutes)
     }
 

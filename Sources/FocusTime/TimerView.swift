@@ -257,6 +257,9 @@ struct SettingsMenuItems: View {
             ForEach(TimerModel.sounds, id: \.self) { Text($0).tag($0) }
         }
         Toggle("Flash Screen When Done", isOn: $model.flashScreen)
+        Picker("Alarm Length", selection: $model.alarmSeconds) {
+            ForEach(TimerModel.alarmLengths, id: \.self) { Text("\($0) seconds").tag($0) }
+        }
         Picker("Desktop", selection: $model.showOnAllDesktops) {
             Text("All Desktops").tag(true)
             Text("This Desktop Only").tag(false)
