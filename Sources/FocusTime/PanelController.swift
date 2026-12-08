@@ -66,6 +66,8 @@ final class PanelController {
             panel.setContentSize(size)
             placeTopRight()
         }
+        // The saved spot may be partly off-screen (e.g. a monitor changed since it was saved).
+        enforcePlacement(animate: false)
 
         applyDesktopBehavior(reassign: false)
         observeSettings()
@@ -107,16 +109,54 @@ final class PanelController {
         return NSScreen.screens.first { $0.localizedName == name }
     }
 
-    /// Moves the panel back onto its pinned screen if it has wandered off.
-    /// If the pinned screen isn't connected, leaves it alone (unless it's off-screen entirely).
+    /// Keeps the whole panel inside one screen's visible area.
+    /// A borderless panel isn't constrained by AppKit, so without this it can end up
+    /// half off the edge when a monitor sleeps, disconnects, or changes resolution,
+    /// or when it was dragged across the edge or between two screens.
     private func enforcePlacement(animate: Bool) {
-        let center = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
-        if let screen = pinnedScreen {
-            if !screen.frame.contains(center) { placeTopRight(on: screen, animate: animate) }
-        } else if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
-            // Bring it back if a display was disconnected and it ended up off-screen.
-            placeTopRight(animate: animate)
+        let frame = panel.frame
+        if let screen = pinnedScreen, !screen.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) {
+            placeTopRight(on: screen, animate: animate)
+            return
         }
+        guard let screen = targetScreen(for: frame) else { return }
+        // Fully off every screen: put it back in its default corner.
+        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }) {
+            placeTopRight(on: screen, animate: animate)
+            return
+        }
+        let fixed = Self.clamp(frame, into: screen.visibleFrame)
+        guard fixed != frame else { return }
+        movingProgrammatically = true
+        defer { movingProgrammatically = false }
+        if animate {
+            panel.animator().setFrame(fixed, display: true)
+        } else {
+            panel.setFrame(fixed, display: true)
+        }
+    }
+
+    /// The pinned screen if connected, otherwise the screen the panel overlaps most.
+    private func targetScreen(for frame: NSRect) -> NSScreen? {
+        if let pinned = pinnedScreen { return pinned }
+        func overlap(_ screen: NSScreen) -> CGFloat {
+            let r = screen.visibleFrame.intersection(frame)
+            return r.isNull ? 0 : r.width * r.height
+        }
+        if let best = NSScreen.screens.max(by: { overlap($0) < overlap($1) }), overlap(best) > 0 {
+            return best
+        }
+        return NSScreen.main ?? NSScreen.screens.first
+    }
+
+    /// Slides `frame` the least distance needed to sit fully inside `bounds`.
+    static func clamp(_ frame: NSRect, into bounds: NSRect) -> NSRect {
+        var f = frame
+        f.size.width = min(f.width, bounds.width)
+        f.size.height = min(f.height, bounds.height)
+        f.origin.x = min(max(f.minX, bounds.minX), bounds.maxX - f.width)
+        f.origin.y = min(max(f.minY, bounds.minY), bounds.maxY - f.height)
+        return f
     }
 
     // MARK: - Desktop (Space) behaviour
@@ -173,10 +213,19 @@ final class PanelController {
             }
             .store(in: &cancellables)
 
-        // After the user drags the timer, snap it back if it left the pinned screen.
-        // Debounced so it doesn't fight the drag itself.
+        // After the user drags or the panel resizes, pull it fully back on screen
+        // (and onto the pinned screen). Debounced so it doesn't fight the drag itself.
         NotificationCenter.default
             .publisher(for: NSWindow.didMoveNotification, object: panel)
+            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: panel))
+            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification, object: panel))
+            .sink { [weak self] _ in self?.scheduleMoveCheck() }
+            .store(in: &cancellables)
+
+        // Displays often come back after sleep with a different arrangement.
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.screensDidWakeNotification)
+            .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.scheduleMoveCheck() }
             .store(in: &cancellables)
     }
@@ -184,10 +233,14 @@ final class PanelController {
     private func scheduleMoveCheck() {
         guard !movingProgrammatically else { return }
         moveCheck?.cancel()
-        guard !model.pinnedScreenName.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.panel.isVisible else { return }
+                // Still dragging: wait for the mouse to be released.
+                if NSEvent.pressedMouseButtons & 1 != 0 {
+                    self.scheduleMoveCheck()
+                    return
+                }
                 self.enforcePlacement(animate: true)
             }
         }
