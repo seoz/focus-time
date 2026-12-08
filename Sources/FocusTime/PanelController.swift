@@ -14,7 +14,7 @@ final class FloatingPanel: NSPanel {
         )
         isFloatingPanel = true
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        collectionBehavior = PanelController.allDesktopsBehavior
         isMovableByWindowBackground = true
         backgroundColor = .clear
         isOpaque = false
@@ -164,9 +164,15 @@ final class PanelController {
     /// macOS has no public API to target a specific desktop, so "This Desktop Only"
     /// makes the panel a normal managed window: it sticks to the desktop that is
     /// active when the option is chosen (or where it's dragged in Mission Control).
+    /// `.stationary` keeps the panel out of the desktop-switch animation. Without it,
+    /// macOS draws the panel into the sliding desktops, where the glass card's blur has
+    /// no live backdrop, so the card turns darker until the switch ends.
+    static let allDesktopsBehavior: NSWindow.CollectionBehavior =
+        [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
+
     private func applyDesktopBehavior(reassign: Bool) {
         panel.collectionBehavior = model.showOnAllDesktops
-            ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+            ? Self.allDesktopsBehavior
             : [.managed, .fullScreenAuxiliary]
         if reassign && panel.isVisible {
             // Re-ordering in assigns the window to the currently active desktop.
