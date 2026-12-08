@@ -1,13 +1,20 @@
-import SwiftUI
+import AppKit
 
+/// Plain AppKit entry point.
+///
+/// The app lives entirely in an NSPanel and an NSStatusItem, so it needs no
+/// SwiftUI scenes. It used to declare an empty SwiftUI `Settings` scene just to
+/// satisfy `App`, but macOS could still open that scene as an empty
+/// "Focus Time Settings" window (on launch, reopen or Cmd-,). Starting
+/// NSApplication directly means there is no scene left to open.
 @main
-struct FocusTimeApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
-    // The menu bar item is an AppKit NSStatusItem (see MenuBarController), so
-    // the app needs no window scenes of its own. An empty Settings scene keeps
-    // SwiftUI happy without opening anything.
-    var body: some Scene {
-        Settings { EmptyView() }
+enum FocusTimeMain {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        // run() never returns, so `delegate` stays alive (NSApp.delegate is weak).
+        withExtendedLifetime(delegate) { app.run() }
     }
 }
